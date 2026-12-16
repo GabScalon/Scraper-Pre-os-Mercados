@@ -1,0 +1,7 @@
+Scraping & Workers: Python (httpx / Playwright / BeautifulSoup) + Redis
+
+API: Python (FastAPI)
+
+Banco: PostgreSQL
+
+App & Futuro Site: JavaScript/TypeScript (React Native + Expo ou React)

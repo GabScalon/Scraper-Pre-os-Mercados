@@ -1,0 +1,6 @@
+httpx
+beautifulsoup4
+playwright
+psycopg[binary]
+python-dotenv
+pydantic
