@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Busca-preço — Florianópolis</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-slate-950 text-slate-100 min-h-screen">
+  <header class="border-b border-slate-800 bg-slate-900/80 sticky top-0 z-10">
+    <div class="max-w-5xl mx-auto px-4 py-4 flex flex-col sm:flex-row gap-3 sm:items-center sm:justify-between">
+      <div>
+        <h1 class="text-xl font-bold tracking-tight text-emerald-400">Busca-preço</h1>
+        <p class="text-xs text-slate-400">Dados em tempo real do PostgreSQL • Florianópolis</p>
+      </div>
+      <div class="flex gap-2 w-full sm:w-auto">
+        <input id="busca" type="search" placeholder="Buscar produto (ex: cenoura, batata doce)..."
+               class="w-full sm:w-72 rounded-lg bg-slate-800 border border-slate-700 px-3 py-2 text-sm focus:outline-none focus:border-emerald-400" />
+        <select id="categoria" class="rounded-lg bg-slate-800 border border-slate-700 px-3 py-2 text-sm">
+          <option value="">Todas</option>
+          <option value="Hortifruti">Hortifruti</option>
+        </select>
+      </div>
+    </div>
+  </header>
+
+  <main class="max-w-5xl mx-auto px-4 py-6">
+    <div id="status" class="text-sm text-slate-400 mb-4">Carregando produtos...</div>
+    <div id="grid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4"></div>
+  </main>
+
+  <!-- Modal de ranking em ordem crescente -->
+  <div id="modal" class="fixed inset-0 bg-black/70 hidden items-center justify-center p-4 z-20">
+    <div class="bg-slate-900 border border-slate-700 rounded-xl max-w-lg w-full p-5">
+      <div class="flex items-start justify-between gap-4 mb-4">
+        <div>
+          <h2 id="modal-titulo" class="text-lg font-semibold"></h2>
+          <p id="modal-sub" class="text-xs text-slate-400"></p>
+        </div>
+        <button id="fechar-modal" class="text-slate-400 hover:text-white text-sm px-2 py-1">Fechar</button>
+      </div>
+      <div id="modal-lista" class="space-y-2"></div>
+    </div>
+  </div>
+
+  <script>
+    const API_BASE = "http://localhost:8000";
+    const grid = document.getElementById("grid");
+    const statusEl = document.getElementById("status");
+    const buscaEl = document.getElementById("busca");
+    const catEl = document.getElementById("categoria");
+    const modal = document.getElementById("modal");
+
+    const fmtBRL = (v) => v == null ? "—" : Number(v).toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
+
+    async function carregar() {
+      const params = new URLSearchParams({ q: buscaEl.value, categoria: catEl.value });
+      statusEl.textContent = "Consultando banco...";
+      try {
+        const res = await fetch(`${API_BASE}/api/produtos?${params}`);
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const produtos = await res.json();
+        renderGrid(produtos);
+        statusEl.textContent = `${produtos.length} produto(s) encontrado(s)`;
+      } catch (err) {
+        statusEl.textContent = `Erro ao carregar API (${err.message}). Verifique se o uvicorn está rodando na porta 8000.`;
+        grid.innerHTML = "";
+      }
+    }
+
+    function renderGrid(produtos) {
+      grid.innerHTML = produtos.map((p, idx) => `
+        <article data-idx="${idx}" class="card cursor-pointer rounded-xl bg-slate-900 border border-slate-800 hover:border-emerald-500/60 p-4 transition">
+          <div class="flex items-center justify-between text-xs text-slate-400 mb-1">
+            <span>${p.categoria}</span>
+            ${p.economia > 0 ? `<span class="text-emerald-400 font-medium">Economia ${fmtBRL(p.economia)}</span>` : ""}
+          </div>
+          <h3 class="text-base font-semibold text-white mb-2">${p.nome}</h3>
+          <div class="text-2xl font-bold text-emerald-400">${fmtBRL(p.menor_preco)}</div>
+          <p class="text-xs text-slate-400 mt-1">Mais barato em: <span class="text-slate-200">${p.mais_barato_em}</span></p>
+        </article>
+      `).join("");
+
+      document.querySelectorAll(".card").forEach((el) => {
+        el.addEventListener("click", () => abrirModal(produtos[Number(el.dataset.idx)]));
+      });
+    }
+
+    function abrirModal(p) {
+      document.getElementById("modal-titulo").textContent = p.nome;
+      document.getElementById("modal-sub").textContent = `${p.ofertas.length} mercado(s) com coleta • Ordem crescente`;
+      const lista = document.getElementById("modal-lista");
+      lista.innerHTML = p.ofertas.length
+        ? p.ofertas.map((o, i) => `
+            <div class="flex items-center justify-between rounded-lg border ${i === 0 ? "border-emerald-500/60 bg-emerald-950/30" : "border-slate-800 bg-slate-950/60"} px-3 py-2.5">
+              <div>
+                <div class="text-sm font-medium text-white">${i + 1}. ${o.mercado} — ${o.unidade}</div>
+                <div class="text-xs text-slate-400">${o.bairro} • ${new Date(o.coletado_em).toLocaleString("pt-BR")}</div>
+              </div>
+              <div class="text-right">
+                <div class="text-base font-bold ${i === 0 ? "text-emerald-400" : "text-slate-100"}">${fmtBRL(o.preco_efetivo)}</div>
+                ${!o.disponivel ? `<div class="text-[11px] text-amber-400">Sem estoque</div>` : ""}
+              </div>
+            </div>
+          `).join("")
+        : `<p class="text-sm text-slate-400">Sem preços registrados para este produto.</p>`;
+      modal.classList.remove("hidden");
+      modal.classList.add("flex");
+    }
+
+    document.getElementById("fechar-modal").addEventListener("click", () => {
+      modal.classList.add("hidden");
+      modal.classList.remove("flex");
+    });
+    modal.addEventListener("click", (e) => {
+      if (e.target === modal) {
+        modal.classList.add("hidden");
+        modal.classList.remove("flex");
+      }
+    });
+
+    buscaEl.addEventListener("input", carregar);
+    catEl.addEventListener("change", carregar);
+    carregar();
+  </script>
+</body>
+</html>
