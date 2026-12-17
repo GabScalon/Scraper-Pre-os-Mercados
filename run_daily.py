@@ -62,6 +62,9 @@ def main():
                 # Pausa aleatória para não sobrecarregar o servidor
                 time.sleep(random.uniform(1.5, 3.5))
 
+            if hasattr(scraper, "fechar"):
+                scraper.fechar()
+
 
 if __name__ == "__main__":
     main()
